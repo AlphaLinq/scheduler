@@ -3,7 +3,10 @@ package com.szakdolgozat.scheduler.cloudbalancing.domain;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
+import lombok.Setter;
 import org.optaplanner.core.api.domain.solution.PlanningEntityCollectionProperty;
 import org.optaplanner.core.api.domain.solution.PlanningScore;
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
@@ -21,14 +24,17 @@ public class CloudBalance {
     @PlanningEntityCollectionProperty
     @NotEmpty
     @Valid
-    private List<CloudProcess> cloudProcessList;
+    @Size(max = 500)
+    private List<@NotNull CloudProcess> cloudProcessList;
 
     @ValueRangeProvider(id = "computerList")
     @ProblemFactCollectionProperty
     @NotEmpty
     @Valid
-    private List<Computer> computerList;
+    @Size(max = 200)
+    private List<@NotNull Computer> computerList;
 
+    @Setter
     @PlanningScore
     private HardSoftScore score;
 

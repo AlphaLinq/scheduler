@@ -30,7 +30,7 @@ class CloudBalanceServiceTest {
     @Test
     void testSolveReturnsScore() {
         CloudBalance problem = cloudBalanceService.generateDemoData();
-        CloudBalance solution = cloudBalanceService.solve(problem);
+        CloudBalance solution = cloudBalanceService.solve(problem, 1);
         assertNotNull(solution);
         assertNotNull(solution.getScore());
         // Demo data is intentionally over-subscribed (demand > capacity) to create
@@ -40,7 +40,7 @@ class CloudBalanceServiceTest {
     @Test
     void testSolveWithIterationsCollectsIterations() {
         CloudBalance problem = cloudBalanceService.generateDemoData();
-        CloudBalanceSolutionWithIterations result = cloudBalanceService.solveWithIterations(problem);
+        CloudBalanceSolutionWithIterations result = cloudBalanceService.solveWithIterations(problem, 1);
         assertNotNull(result.getFinalSolution());
         assertFalse(result.getIterations().isEmpty(), "Should have collected at least one iteration");
         result.getIterations().forEach(iter -> {
@@ -54,7 +54,7 @@ class CloudBalanceServiceTest {
     @Test
     void testDeepCopyIntegrity() {
         CloudBalance problem = cloudBalanceService.generateDemoData();
-        CloudBalanceSolutionWithIterations result = cloudBalanceService.solveWithIterations(problem);
+        CloudBalanceSolutionWithIterations result = cloudBalanceService.solveWithIterations(problem, 1);
         if (result.getIterations().size() >= 2) {
             var iter0 = result.getIterations().get(0).getSolution();
             var iter1 = result.getIterations().get(1).getSolution();

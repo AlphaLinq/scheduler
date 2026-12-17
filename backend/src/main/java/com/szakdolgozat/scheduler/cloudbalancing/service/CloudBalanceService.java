@@ -5,11 +5,9 @@ import com.szakdolgozat.scheduler.cloudbalancing.domain.CloudBalanceIteration;
 import com.szakdolgozat.scheduler.cloudbalancing.domain.CloudBalanceSolutionWithIterations;
 import com.szakdolgozat.scheduler.cloudbalancing.domain.CloudProcess;
 import com.szakdolgozat.scheduler.cloudbalancing.domain.Computer;
-import com.szakdolgozat.scheduler.cloudbalancing.solver.CloudBalancingConstraintProvider;
+import com.szakdolgozat.scheduler.config.SolverRunner;
 import org.optaplanner.core.api.score.ScoreManager;
 import org.optaplanner.core.api.score.buildin.hardsoft.HardSoftScore;
-import org.optaplanner.core.api.solver.Solver;
-import org.optaplanner.core.api.solver.SolverFactory;
 import org.optaplanner.core.api.solver.event.BestSolutionChangedEvent;
 import org.optaplanner.core.config.solver.SolverConfig;
 import org.slf4j.Logger;
@@ -19,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,14 +29,39 @@ public class CloudBalanceService {
 
     private static final Logger log = LoggerFactory.getLogger(CloudBalanceService.class);
 
-    private final SolverFactory<CloudBalance> solverFactory;
+    private final SolverConfig solverConfig;
+    private final SolverRunner runner;
     private final ScoreManager<CloudBalance, HardSoftScore> scoreManager;
 
     public CloudBalanceService(
-            @Qualifier("cloudBalanceSolverFactory") SolverFactory<CloudBalance> solverFactory,
+            @Qualifier("cloudBalanceSolverConfig") SolverConfig solverConfig,
+            SolverRunner runner,
             @Qualifier("cloudBalanceScoreManager") ScoreManager<CloudBalance, HardSoftScore> scoreManager) {
-        this.solverFactory = solverFactory;
+        this.solverConfig = solverConfig;
+        this.runner = runner;
         this.scoreManager = scoreManager;
+    }
+
+    // JSON embeds separate objects. The solver groups by the instance in the value range.
+    private void resolveAssignments(CloudBalance problem) {
+        Map<Integer, Computer> computers = new HashMap<>();
+        for (Computer computer : problem.getComputerList()) {
+            if (computers.putIfAbsent(computer.getId(), computer) != null) {
+                throw new IllegalArgumentException("Duplicate computer ID: " + computer.getId());
+            }
+        }
+        var processIds = new HashSet<Long>();
+        for (CloudProcess process : problem.getCloudProcessList()) {
+            if (!processIds.add(process.getId())) {
+                throw new IllegalArgumentException("Duplicate process ID: " + process.getId());
+            }
+            if (process.getComputer() == null) continue;
+            Computer computer = computers.get(process.getComputer().getId());
+            if (computer == null) {
+                throw new IllegalArgumentException("Unknown computer for process " + process.getId());
+            }
+            process.setComputer(computer);
+        }
     }
 
     public CloudBalance solve(CloudBalance problem) {
@@ -44,12 +69,8 @@ public class CloudBalanceService {
     }
 
     public CloudBalance solve(CloudBalance problem, int timeLimit) {
-        log.info("Starting cloud balance solve with {} processes, {} computers ({}s limit)",
-                problem.getCloudProcessList().size(), problem.getComputerList().size(), timeLimit);
-        Solver<CloudBalance> solver = buildSolver(timeLimit);
-        CloudBalance solution = solver.solve(problem);
-        log.info("Cloud balance solve complete. Score: {}", solution.getScore());
-        return solution;
+        resolveAssignments(problem);
+        return runner.solve(SolverRunner.<CloudBalance>build(solverConfig, timeLimit), problem);
     }
 
     public CloudBalanceSolutionWithIterations solveWithIterations(CloudBalance problem) {
@@ -57,96 +78,21 @@ public class CloudBalanceService {
     }
 
     public CloudBalanceSolutionWithIterations solveWithIterations(CloudBalance problem, int timeLimit) {
-        log.info("Starting cloud balance solve (with iterations) with {} processes, {} computers ({}s limit)",
-                problem.getCloudProcessList().size(), problem.getComputerList().size(), timeLimit);
-        Solver<CloudBalance> solver = buildSolver(timeLimit);
-        List<CloudBalanceIteration> iterations = new ArrayList<>();
-
-        solver.addEventListener(event -> {
-            if (event instanceof BestSolutionChangedEvent) {
-                BestSolutionChangedEvent bestEvent = (BestSolutionChangedEvent) event;
-                CloudBalance solution = (CloudBalance) bestEvent.getNewBestSolution();
-
-                CloudBalance solutionCopy = deepCopyCloudBalance(solution);
-
-                boolean allAssigned = solution.getCloudProcessList().stream()
-                        .allMatch(p -> p.getComputer() != null);
-                String phaseName = allAssigned ? "Local Search" : "Construction Heuristic";
-
-                Map<String, String> constraintScores = extractConstraintScores(solutionCopy);
-
-                CloudBalanceIteration iteration = new CloudBalanceIteration(
-                        iterations.size() + 1,
-                        bestEvent.getTimeMillisSpent(),
-                        solution.getScore(),
-                        solutionCopy,
-                        phaseName,
-                        constraintScores
-                );
-                iterations.add(iteration);
-                log.debug("New best solution at step {}, time {}ms, score: {}, phase: {}",
-                        iteration.getStepCount(), iteration.getTimeMillis(), iteration.getScore(), phaseName);
-            }
-        });
-
-        CloudBalance finalSolution = solver.solve(problem);
-        log.info("Cloud balance solve complete. Score: {}. Collected {} iterations",
-                finalSolution.getScore(), iterations.size());
-        return new CloudBalanceSolutionWithIterations(finalSolution, iterations);
+        resolveAssignments(problem);
+        return runner.collect(SolverRunner.build(solverConfig, timeLimit), problem, this::snapshot,
+                CloudBalanceSolutionWithIterations::new);
     }
 
     public void solveWithStream(CloudBalance problem, int timeLimit, SseEmitter emitter) {
-        log.info("Starting cloud balance SSE solve with {} processes ({}s limit)",
-                problem.getCloudProcessList().size(), timeLimit);
-        new Thread(() -> {
-            try {
-                Solver<CloudBalance> solver = buildSolver(timeLimit);
-                List<CloudBalanceIteration> iterations = new ArrayList<>();
-
-                solver.addEventListener(event -> {
-                    if (event instanceof BestSolutionChangedEvent) {
-                        BestSolutionChangedEvent bestEvent = (BestSolutionChangedEvent) event;
-                        CloudBalance solution = (CloudBalance) bestEvent.getNewBestSolution();
-                        CloudBalance solutionCopy = deepCopyCloudBalance(solution);
-
-                        boolean allAssigned = solution.getCloudProcessList().stream()
-                                .allMatch(p -> p.getComputer() != null);
-                        String phaseName = allAssigned ? "Local Search" : "Construction Heuristic";
-                        Map<String, String> constraintScores = extractConstraintScores(solutionCopy);
-
-                        CloudBalanceIteration iteration = new CloudBalanceIteration(
-                                iterations.size() + 1, bestEvent.getTimeMillisSpent(),
-                                solution.getScore(), solutionCopy, phaseName, constraintScores);
-                        iterations.add(iteration);
-
-                        try {
-                            emitter.send(SseEmitter.event().name("iteration").data(iteration));
-                        } catch (Exception e) {
-                            log.debug("SSE send failed: {}", e.getMessage());
-                        }
-                    }
-                });
-
-                CloudBalance finalSolution = solver.solve(problem);
-                log.info("Cloud balance SSE solve complete. Score: {}. {} iterations",
-                        finalSolution.getScore(), iterations.size());
-                emitter.send(SseEmitter.event().name("complete").data(
-                        new CloudBalanceSolutionWithIterations(finalSolution, iterations)));
-                emitter.complete();
-            } catch (Exception e) {
-                log.error("SSE solve failed", e);
-                emitter.completeWithError(e);
-            }
-        }, "cloudbalance-solver").start();
+        resolveAssignments(problem);
+        runner.stream(SolverRunner.build(solverConfig, timeLimit), problem, this::snapshot,
+                CloudBalanceSolutionWithIterations::new, emitter);
     }
 
-    private Solver<CloudBalance> buildSolver(int timeLimit) {
-        SolverConfig config = new SolverConfig()
-                .withSolutionClass(CloudBalance.class)
-                .withEntityClasses(CloudProcess.class)
-                .withConstraintProviderClass(CloudBalancingConstraintProvider.class)
-                .withTerminationSpentLimit(java.time.Duration.ofSeconds(timeLimit));
-        return SolverFactory.<CloudBalance>create(config).buildSolver();
+    private CloudBalanceIteration snapshot(int number, BestSolutionChangedEvent<CloudBalance> event) {
+        CloudBalance solution = deepCopyCloudBalance(event.getNewBestSolution());
+        return new CloudBalanceIteration(number, event.getTimeMillisSpent(), solution.getScore(), solution,
+                null, extractConstraintScores(solution));
     }
 
     private Map<String, String> extractConstraintScores(CloudBalance solution) {
@@ -180,6 +126,7 @@ public class CloudBalanceService {
             copy.getCloudProcessList().add(processCopy);
         }
 
+        copy.setScore(original.getScore());
         return copy;
     }
 

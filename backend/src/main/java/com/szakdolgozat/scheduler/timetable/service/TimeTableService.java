@@ -1,11 +1,9 @@
 package com.szakdolgozat.scheduler.timetable.service;
 
 import com.szakdolgozat.scheduler.timetable.domain.*;
-import com.szakdolgozat.scheduler.timetable.solver.TimeTableConstraintProvider;
+import com.szakdolgozat.scheduler.config.SolverRunner;
 import org.optaplanner.core.api.score.ScoreManager;
 import org.optaplanner.core.api.score.buildin.hardsoft.HardSoftScore;
-import org.optaplanner.core.api.solver.Solver;
-import org.optaplanner.core.api.solver.SolverFactory;
 import org.optaplanner.core.api.solver.event.BestSolutionChangedEvent;
 import org.optaplanner.core.config.solver.SolverConfig;
 import org.slf4j.Logger;
@@ -23,14 +21,50 @@ public class TimeTableService {
 
     private static final Logger log = LoggerFactory.getLogger(TimeTableService.class);
 
-    private final SolverFactory<TimeTable> solverFactory;
+    private final SolverConfig solverConfig;
+    private final SolverRunner runner;
     private final ScoreManager<TimeTable, HardSoftScore> scoreManager;
 
     public TimeTableService(
-            @Qualifier("timeTableSolverFactory") SolverFactory<TimeTable> solverFactory,
+            @Qualifier("timeTableSolverConfig") SolverConfig solverConfig,
+            SolverRunner runner,
             @Qualifier("timeTableScoreManager") ScoreManager<TimeTable, HardSoftScore> scoreManager) {
-        this.solverFactory = solverFactory;
+        this.solverConfig = solverConfig;
+        this.runner = runner;
         this.scoreManager = scoreManager;
+    }
+
+    private record SlotKey(DayOfWeek day, LocalTime start, LocalTime end) {
+        SlotKey(TimeSlot slot) {
+            this(slot.getDayOfWeek(), slot.getStartTime(), slot.getEndTime());
+        }
+    }
+
+    private void resolveAssignments(TimeTable problem) {
+        Map<String, Room> rooms = new HashMap<>();
+        Map<SlotKey, TimeSlot> slots = new HashMap<>();
+        for (Room room : problem.getRoomList()) {
+            if (rooms.putIfAbsent(room.getRoomName(), room) != null) {
+                throw new IllegalArgumentException("Duplicate room: " + room.getRoomName());
+            }
+        }
+        for (TimeSlot slot : problem.getTimeSlotList()) {
+            if (slots.putIfAbsent(new SlotKey(slot), slot) != null) {
+                throw new IllegalArgumentException("Duplicate time slot: " + slot);
+            }
+        }
+        for (Lesson lesson : problem.getLessonList()) {
+            if (lesson.getRoom() != null) {
+                Room room = rooms.get(lesson.getRoom().getRoomName());
+                if (room == null) throw new IllegalArgumentException("Unknown room for lesson " + lesson.getId());
+                lesson.setRoom(room);
+            }
+            if (lesson.getTimeSlot() != null) {
+                TimeSlot slot = slots.get(new SlotKey(lesson.getTimeSlot()));
+                if (slot == null) throw new IllegalArgumentException("Unknown time slot for lesson " + lesson.getId());
+                lesson.setTimeSlot(slot);
+            }
+        }
     }
 
     public TimeTable solve(TimeTable problem) {
@@ -38,12 +72,8 @@ public class TimeTableService {
     }
 
     public TimeTable solve(TimeTable problem, int timeLimit) {
-        log.info("Starting timetable solve with {} lessons, {} timeslots, {} rooms ({}s limit)",
-                problem.getLessonList().size(), problem.getTimeSlotList().size(), problem.getRoomList().size(), timeLimit);
-        Solver<TimeTable> solver = buildSolver(timeLimit);
-        TimeTable solution = solver.solve(problem);
-        log.info("Timetable solve complete. Score: {}", solution.getScore());
-        return solution;
+        resolveAssignments(problem);
+        return runner.solve(SolverRunner.<TimeTable>build(solverConfig, timeLimit), problem);
     }
 
     public TimeTableSolutionWithIterations solveWithIterations(TimeTable problem) {
@@ -51,96 +81,21 @@ public class TimeTableService {
     }
 
     public TimeTableSolutionWithIterations solveWithIterations(TimeTable problem, int timeLimit) {
-        log.info("Starting timetable solve (with iterations) with {} lessons, {} timeslots, {} rooms ({}s limit)",
-                problem.getLessonList().size(), problem.getTimeSlotList().size(), problem.getRoomList().size(), timeLimit);
-        Solver<TimeTable> solver = buildSolver(timeLimit);
-        List<TimeTableIteration> iterations = new ArrayList<>();
-
-        solver.addEventListener(event -> {
-            if (event instanceof BestSolutionChangedEvent) {
-                BestSolutionChangedEvent bestEvent = (BestSolutionChangedEvent) event;
-                TimeTable solution = (TimeTable) bestEvent.getNewBestSolution();
-
-                TimeTable solutionCopy = deepCopyTimeTable(solution);
-
-                boolean allAssigned = solution.getLessonList().stream()
-                        .allMatch(l -> l.getTimeSlot() != null && l.getRoom() != null);
-                String phaseName = allAssigned ? "Local Search" : "Construction Heuristic";
-
-                Map<String, String> constraintScores = extractConstraintScores(solutionCopy);
-
-                TimeTableIteration iteration = new TimeTableIteration(
-                    iterations.size() + 1,
-                    bestEvent.getTimeMillisSpent(),
-                    solution.getScore(),
-                    solutionCopy,
-                    phaseName,
-                    constraintScores
-                );
-                iterations.add(iteration);
-                log.debug("New best solution at step {}, time {}ms, score: {}, phase: {}",
-                        iteration.getStepCount(), iteration.getTimeMillis(), iteration.getScore(), phaseName);
-            }
-        });
-
-        TimeTable finalSolution = solver.solve(problem);
-        log.info("Timetable solve complete. Score: {}. Collected {} iterations",
-                finalSolution.getScore(), iterations.size());
-        return new TimeTableSolutionWithIterations(finalSolution, iterations);
+        resolveAssignments(problem);
+        return runner.collect(SolverRunner.build(solverConfig, timeLimit), problem, this::snapshot,
+                TimeTableSolutionWithIterations::new);
     }
 
     public void solveWithStream(TimeTable problem, int timeLimit, SseEmitter emitter) {
-        log.info("Starting timetable SSE solve with {} lessons ({}s limit)",
-                problem.getLessonList().size(), timeLimit);
-        new Thread(() -> {
-            try {
-                Solver<TimeTable> solver = buildSolver(timeLimit);
-                List<TimeTableIteration> iterations = new ArrayList<>();
-
-                solver.addEventListener(event -> {
-                    if (event instanceof BestSolutionChangedEvent) {
-                        BestSolutionChangedEvent bestEvent = (BestSolutionChangedEvent) event;
-                        TimeTable solution = (TimeTable) bestEvent.getNewBestSolution();
-                        TimeTable solutionCopy = deepCopyTimeTable(solution);
-
-                        boolean allAssigned = solution.getLessonList().stream()
-                                .allMatch(l -> l.getTimeSlot() != null && l.getRoom() != null);
-                        String phaseName = allAssigned ? "Local Search" : "Construction Heuristic";
-                        Map<String, String> constraintScores = extractConstraintScores(solutionCopy);
-
-                        TimeTableIteration iteration = new TimeTableIteration(
-                                iterations.size() + 1, bestEvent.getTimeMillisSpent(),
-                                solution.getScore(), solutionCopy, phaseName, constraintScores);
-                        iterations.add(iteration);
-
-                        try {
-                            emitter.send(SseEmitter.event().name("iteration").data(iteration));
-                        } catch (Exception e) {
-                            log.debug("SSE send failed: {}", e.getMessage());
-                        }
-                    }
-                });
-
-                TimeTable finalSolution = solver.solve(problem);
-                log.info("Timetable SSE solve complete. Score: {}. {} iterations",
-                        finalSolution.getScore(), iterations.size());
-                emitter.send(SseEmitter.event().name("complete").data(
-                        new TimeTableSolutionWithIterations(finalSolution, iterations)));
-                emitter.complete();
-            } catch (Exception e) {
-                log.error("SSE solve failed", e);
-                emitter.completeWithError(e);
-            }
-        }, "timetable-solver").start();
+        resolveAssignments(problem);
+        runner.stream(SolverRunner.build(solverConfig, timeLimit), problem, this::snapshot,
+                TimeTableSolutionWithIterations::new, emitter);
     }
 
-    private Solver<TimeTable> buildSolver(int timeLimit) {
-        SolverConfig config = new SolverConfig()
-                .withSolutionClass(TimeTable.class)
-                .withEntityClasses(Lesson.class)
-                .withConstraintProviderClass(TimeTableConstraintProvider.class)
-                .withTerminationSpentLimit(java.time.Duration.ofSeconds(timeLimit));
-        return SolverFactory.<TimeTable>create(config).buildSolver();
+    private TimeTableIteration snapshot(int number, BestSolutionChangedEvent<TimeTable> event) {
+        TimeTable solution = deepCopyTimeTable(event.getNewBestSolution());
+        return new TimeTableIteration(number, event.getTimeMillisSpent(), solution.getScore(), solution,
+                null, extractConstraintScores(solution));
     }
 
     private Map<String, String> extractConstraintScores(TimeTable solution) {

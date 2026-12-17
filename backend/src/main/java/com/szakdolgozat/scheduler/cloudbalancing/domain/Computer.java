@@ -1,5 +1,6 @@
 package com.szakdolgozat.scheduler.cloudbalancing.domain;
 
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import org.optaplanner.core.api.domain.lookup.PlanningId;
@@ -8,7 +9,8 @@ import org.optaplanner.core.api.domain.lookup.PlanningId;
 public class Computer {
 
     @PlanningId
-    private int id;
+    @NotNull
+    private Integer id;
     @Positive
     private int cpuPower;
     @Positive

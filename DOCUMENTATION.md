@@ -544,7 +544,7 @@ A megoldást táblázatos formában jeleníti meg:
   - Ellenőrzés: `java -version` és `javac -version`
   - Részletek: [JAVA_SETUP.md](./JAVA_SETUP.md)
 - **Maven 3.6+**
-- **Node.js 18+** (frontend)
+- **Node.js 22.12+** (frontend)
 
 ### Backend (Spring Boot)
 ```bash

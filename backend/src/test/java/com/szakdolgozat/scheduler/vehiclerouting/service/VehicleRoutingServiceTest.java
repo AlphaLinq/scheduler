@@ -1,10 +1,15 @@
 package com.szakdolgozat.scheduler.vehiclerouting.service;
 
+import com.szakdolgozat.scheduler.vehiclerouting.domain.Customer;
+import com.szakdolgozat.scheduler.vehiclerouting.domain.Location;
+import com.szakdolgozat.scheduler.vehiclerouting.domain.Vehicle;
 import com.szakdolgozat.scheduler.vehiclerouting.domain.VehicleRoutingSolution;
 import com.szakdolgozat.scheduler.vehiclerouting.domain.VehicleRoutingSolutionWithIterations;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -17,7 +22,7 @@ public class VehicleRoutingServiceTest {
     @Test
     public void testSolve() {
         VehicleRoutingSolution problem = vehicleRoutingService.generateDemoData();
-        VehicleRoutingSolution solution = vehicleRoutingService.solve(problem);
+        VehicleRoutingSolution solution = vehicleRoutingService.solve(problem, 1);
         assertNotNull(solution);
         assertNotNull(solution.getScore());
     }
@@ -39,7 +44,7 @@ public class VehicleRoutingServiceTest {
     @Test
     void testSolveWithIterationsCollectsIterations() {
         VehicleRoutingSolution problem = vehicleRoutingService.generateDemoData();
-        VehicleRoutingSolutionWithIterations result = vehicleRoutingService.solveWithIterations(problem);
+        VehicleRoutingSolutionWithIterations result = vehicleRoutingService.solveWithIterations(problem, 1);
         assertNotNull(result.getFinalSolution());
         assertFalse(result.getIterations().isEmpty(), "Should have collected at least one iteration");
         result.getIterations().forEach(iter -> {
@@ -53,7 +58,7 @@ public class VehicleRoutingServiceTest {
     @Test
     void testDeepCopyIntegrity() {
         VehicleRoutingSolution problem = vehicleRoutingService.generateDemoData();
-        VehicleRoutingSolutionWithIterations result = vehicleRoutingService.solveWithIterations(problem);
+        VehicleRoutingSolutionWithIterations result = vehicleRoutingService.solveWithIterations(problem, 1);
         if (result.getIterations().size() >= 2) {
             var iter0 = result.getIterations().get(0).getSolution();
             var iter1 = result.getIterations().get(1).getSolution();
@@ -63,5 +68,20 @@ public class VehicleRoutingServiceTest {
             assertEquals(originalVehicle1, iter1.getCustomerList().get(0).getVehicle(),
                     "Deep copy should isolate iterations from each other");
         }
+    }
+    @Test
+    void solverOrdersTightDeliveryFirstAndExposesSchedule() {
+        var depot = new Location(1L, "Depot", 0, 0);
+        var vehicle = new Vehicle(1L, "Van", 10, depot);
+        var customerA = new Customer(1L, "A", depot, 1, 25, 0, 50);
+        var customerB = new Customer(2L, "B", depot, 1, 25, 0, 5);
+        var problem = new VehicleRoutingSolution(List.of(customerA, customerB),
+                List.of(vehicle), List.of(depot));
+
+        var result = vehicleRoutingService.solve(problem, 1);
+        assertTrue(result.getScore().isFeasible());
+        assertEquals(2, result.getCustomerList().get(0).getStopNumber());
+        assertEquals(25, result.getCustomerList().get(0).getServiceStartTime());
+        assertEquals(1, result.getCustomerList().get(1).getStopNumber());
     }
 }

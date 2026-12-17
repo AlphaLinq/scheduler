@@ -1,0 +1,170 @@
+.blueprint {
+  --ink: #14213b;
+  --cobalt: #1745c3;
+  --green: #1642ae;
+  --line: #d3dcea;
+  --muted: #4a5971;
+  --canvas: #153fb7;
+  --pale: #d7eaff;
+  color: var(--ink);
+  font-family: 'Titillium Web', sans-serif;
+  background: #f0f3f9;
+  min-height: 100svh;
+  scrollbar-color: #8193bd #e1e9fa;
+}
+.blueprint ::selection { background: #ffda78; color: var(--ink) }
+.blueprint :focus-visible { outline: 3px solid #1661ea; outline-offset: 3px }
+.blueprint button, .blueprint input, .blueprint select { border-radius: 6px; accent-color: var(--cobalt); caret-color: var(--cobalt); font-size: 1rem }
+.blueprint button:hover:enabled { background: #e5eeff; border-color: #9eb6ea }
+.bp-setup { width: 100%; padding: 0; display: grid; grid-template-columns: clamp(410px, 38%, 600px) 1fr; min-height: 100svh }
+.bp-panel { display: flex; flex-direction: column; background: #fff; padding: 0 clamp(32px, 4vw, 78px) }
+.bp-mast, .bp-wordmark, .bp-classic, .bp-limit, .bp-stepper, .bp-start, .bp-foot, .bp-foot button,
+.bp-toolbar, .bp-bar, .bp-bar button { display: flex; align-items: center }
+.bp-mast, .bp-limit, .bp-foot, .bp-bar, .bp-toolbar { justify-content: space-between }
+.bp-mast { padding-top: 2rem; margin-bottom: auto }
+.bp-wordmark { font-size: 1.52rem; letter-spacing: -.03em; font-weight: 700; gap: .6rem }
+.bp-wordmark svg { color: var(--cobalt) }
+.bp-classic { font-size: .95rem; font-weight: 600; gap: .45rem; color: var(--muted) }
+.bp-classic svg, .bp-foot svg, .bp-bar button svg { width: 18px }
+.bp-classic:hover { text-decoration: underline; text-underline-offset: .25em; color: var(--cobalt) }
+.bp-options { margin-block: 3rem 2rem }
+.bp-options h1 { font-size: 2.15rem; margin-bottom: 1.5rem }
+.bp-options nav { display: block; width: auto }
+.bp-options a {
+  display: grid; grid-template-columns: 2rem 1fr auto; align-items: center; gap: .9rem;
+  padding: 1rem 1.15rem; border: 1px solid transparent; border-radius: .6rem;
+}
+.bp-options a + a { margin-top: .35rem }
+.bp-options a:hover { background: #f3f6fc }
+.bp-options a[aria-current] { color: #123aa1; border-color: #3867db; background: #eff4ff }
+.bp-options strong { display: block; font-size: 1.23rem; font-weight: 600; line-height: 1.28 }
+.bp-options small { font-size: .96rem; line-height: 1.45; margin-top: .12rem }
+.bp-options a > svg { width: 27px; height: 27px }
+.bp-radio { border-radius: 50%; width: 21px; height: 21px; border: 1px solid #adbbd1; display: grid; place-items: center }
+.bp-radio svg { width: 17px; height: 17px; stroke-width: 2.5 }
+.bp-options [aria-current] .bp-radio { background: var(--cobalt); border-color: var(--cobalt); color: white }
+.bp-config { display: grid; gap: 1.6rem; padding: 1.6rem 0 3rem; border-top: 1px solid var(--line); margin-bottom: auto }
+.bp-limit label { display: block; font-size: 1.08rem; font-weight: 600 }
+.bp-limit small { font-weight: 400; font-size: .91rem }
+.bp-stepper { border: 1px solid #bdc9dc; border-radius: 7px; background: white; font-weight: 600; color: var(--ink); overflow: hidden }
+.bp-stepper button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: none }
+.bp-stepper button:focus-visible, .bp-stepper input:focus-visible { outline-offset: -3px }
+.bp-stepper input { appearance: textfield; border: 0; padding: 0 .18rem 0 0; text-align: right; width: 2.15rem; font-size: 1.12rem; font-weight: 600 }
+.bp-stepper input::-webkit-inner-spin-button { appearance: none }
+.bp-stepper span { padding-right: .9rem }
+.blueprint .bp-start { justify-content: center; gap: .65rem; background: var(--cobalt); color: white; border: 0; font-size: 1.12rem; height: 54px }
+.bp-start svg { width: 17px }
+.blueprint .history button.primary:hover:enabled, .blueprint .bp-start:hover:enabled { background: #0c308f }
+.bp-board {
+  background-color: var(--canvas);
+  background-image: linear-gradient(#99c4ff15 1px, transparent 1px), linear-gradient(90deg, #99c4ff15 1px, transparent 1px);
+  background-position: center center;
+  background-size: 32px 32px;
+  color: white; padding: 2.5rem 4vw 2rem; display: grid; grid-template-rows: auto 1fr auto; min-width: 0;
+}
+.bp-board :focus-visible, .bp-head :focus-visible { outline-color: #ffda78 }
+.bp-head .bp-stepper :focus-visible { outline-color: var(--cobalt) }
+.bp-board h2 { font-size: 2.75rem; margin-bottom: 0; font-weight: 600; letter-spacing: -.025em }
+.bp-board p { color: #e1edff; max-width: 58ch; font-size: 1.07rem; margin-top: .45rem }
+.bp-drawing { display: grid; place-items: center; min-height: 345px; position: relative; margin-block: 1rem }
+.bp-drawing > svg { position: absolute; width: 100%; height: 100%; max-width: 975px; overflow: visible }
+.bp-drawing::before, .bp-drawing::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 15px;
+  background:
+    linear-gradient(#9fbfff,#9fbfff) left 7px top 0 / 1px 15px,
+    linear-gradient(#9fbfff,#9fbfff) right 7px top 0 / 1px 15px,
+    linear-gradient(#9fbfff,#9fbfff) left top 7px / 15px 1px,
+    linear-gradient(#9fbfff,#9fbfff) right top 7px / 15px 1px;
+  background-repeat: no-repeat;
+}
+.bp-drawing::before { top: 0 }
+.bp-drawing::after { bottom: 0 }
+.bp-guide { stroke: #b7d7ff; fill: none; stroke-dasharray: 4 5; stroke-width: 1.35 }
+.bp-note { font-size: 20px; font-weight: 600 }
+.bp-foot { min-height: 44px; position: relative; color: white; font-size: 1rem; font-weight: 600 }
+.bp-foot button, .bp-bar button { gap: .45rem; background: transparent; color: white; border-color: #93b7ff }
+.blueprint .bp-foot button:hover:enabled, .blueprint .bp-bar button:hover:enabled { background: #214eae }
+.bp-foot summary { cursor: pointer; padding: .5rem 0; text-decoration: underline; text-underline-offset: .32rem }
+.bp-foot details p { position: absolute; bottom: calc(100% + .6rem); right: 0; padding: 1rem 1.3rem; max-width: 370px; border-radius: 8px; background: #fff; color: var(--ink); font-size: 1rem; font-weight: 400 }
+.blueprint main:not(.bp-setup) { padding-top: 0; width: min(94%, 1260px) }
+.bp-head { background: var(--canvas); color: white; margin-bottom: 1rem; box-shadow: 0 0 0 100vmax var(--canvas); clip-path: inset(0 -100vmax); padding: 1rem 0 1.25rem }
+.bp-bar { padding-bottom: .95rem; border-bottom: 1px solid #ffffff47 }
+.bp-bar .bp-wordmark svg { color: white }
+.bp-toolbar { margin-top: 1rem; gap: .8rem; flex-wrap: wrap }
+.bp-toolbar .bp-limit { gap: .9rem }
+.bp-toolbar .bp-limit small { color: var(--pale) }
+.bp-toolbar .bp-stop { background: white; color: var(--ink); min-width: 96px; height: 46px }
+.bp-toolbar .bp-start { background: #ffda78; color: var(--ink); height: 46px; padding-inline: 1rem }
+.blueprint .bp-toolbar .bp-start:hover:enabled { background: #ffe6a4 }
+.blueprint .good { color: #08724b }
+.blueprint .metrics, .blueprint .results { border-radius: 7px; border-color: #ccd7e8 }
+.blueprint .metrics dt { font-size: .95rem }
+.blueprint .metrics dd { line-height: 1.2; margin-top: .25rem }
+.blueprint .views button[aria-pressed=true] { color: white; background: var(--cobalt); box-shadow: none }
+.blueprint .views { margin-bottom: .55rem }
+.blueprint .lesson { border: 0; border-radius: 4px }
+.blueprint .history { margin-block: .9rem }
+.blueprint .history small { font-size: .9rem }
+@media (prefers-reduced-motion: no-preference) {
+  .bp-drawing > svg { animation: develop 390ms cubic-bezier(.18,.84,.21,1) }
+  @keyframes develop { from { opacity: .5; transform: translateY(8px) } }
+}
+@media (max-width: 940px) {
+  .bp-setup { grid-template-columns: 350px minmax(0,1fr) }
+  .bp-panel { padding-inline: 1.4rem }
+  .bp-board { padding: 2rem 1.4rem }
+  .bp-options a { padding-inline: .75rem }
+  .bp-options h1 { font-size: 1.9rem }
+  .bp-board h2 { font-size: 2.25rem }
+  .bp-wordmark { font-size: 1.3rem; gap: .4rem }
+  .bp-classic { font-size: .88rem }
+}
+@media (max-width: 740px), (max-width: 940px) and (orientation: portrait) {
+  .bp-setup { display: flex; flex-direction: column; background: white }
+  .bp-panel { display: contents }
+  .bp-mast { padding: .8rem 4%; margin: 0 }
+  .bp-wordmark svg { width: 29px; height: 29px }
+  .bp-options { margin: 0 }
+  .bp-options h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .bp-options nav { display: grid; grid-template-columns: 1fr 1.14fr 1.19fr; min-height: auto }
+  .bp-options a { display: flex; flex-direction: column; gap: .3rem; padding: .65rem 0; border: 0; border-radius: 0 }
+  .bp-options a + a { margin: 0 }
+  .bp-options a[aria-current] { box-shadow: inset 0 -3px var(--cobalt) }
+  .bp-options a > svg { width: 21px; height: 21px }
+  .bp-options strong { font-size: .88rem }
+  .bp-options small, .bp-radio { display: none }
+  .bp-board { padding: 1rem 5%; flex: 1 }
+  .bp-options nav { padding: 0 }
+  .bp-board h2 { font-size: 1.8rem }
+  .bp-board p { font-size: .94rem; line-height: 1.32 }
+  .bp-drawing { min-height: 245px; margin-block: .65rem }
+  .bp-note { font-size: 23px }
+  .bp-foot, .bp-foot button { font-size: .91rem }
+  .bp-config { order: 1; padding: 1rem 5%; margin: 0; gap: .85rem }
+  .bp-toolbar { margin-top: .6rem }
+  .bp-toolbar h1 { font-size: 1.65rem }
+  .bp-toolbar form { width: 100%; justify-content: space-between }
+  .bp-toolbar .bp-limit label, .bp-toolbar .bp-start svg { display: none }
+  .bp-toolbar .bp-start { font-size: .95rem; padding-inline: .8rem }
+  .blueprint .views button { font-size: .83rem; padding-inline: .3rem }
+  .blueprint .history button, .blueprint .run button { font-size: .88rem }
+  .blueprint .metrics dt { font-size: .85rem }
+  .bp-board .bp-sample { display: block; margin-top: .3rem; color: var(--pale) }
+}
+@media (max-width: 370px) {
+  .bp-options strong { font-size: .78rem }
+  .blueprint .views button { font-size: .78rem; padding-inline: .18rem }
+  .bp-stepper button { width: 40px }
+  .bp-note { font-size: 22px }
+}
+@media (min-width: 941px), (min-width: 741px) and (orientation: landscape) { .bp-sample { display: none } }
+
+@media (min-width: 570px) and (max-width: 940px) and (orientation: portrait) {
+  .bp-mast { padding: 1.2rem 5% }
+  .bp-options a { flex-direction: row; justify-content: center; gap: .7rem; padding: 1rem 0 }
+  .bp-options strong { font-size: 1.1rem }
+  .bp-board { padding-block: 1.5rem }
+  .bp-board h2 { font-size: 2rem }
+  .bp-board p { font-size: 1rem; max-width: none }
+  .bp-config { grid-template-columns: 1.2fr 1fr; gap: 2rem; padding-block: 1.4rem }
+}

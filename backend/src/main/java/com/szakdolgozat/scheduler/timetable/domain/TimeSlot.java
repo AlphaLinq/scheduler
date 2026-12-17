@@ -1,5 +1,7 @@
 package com.szakdolgozat.scheduler.timetable.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.DayOfWeek;
@@ -33,6 +35,12 @@ public class TimeSlot {
 
     public LocalTime getEndTime() {
         return endTime;
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = "endTime must be after startTime")
+    public boolean isTimeRangeValid() {
+        return startTime == null || endTime == null || endTime.isAfter(startTime);
     }
 
     @Override

@@ -6,11 +6,9 @@ import com.szakdolgozat.scheduler.vehiclerouting.domain.Vehicle;
 import com.szakdolgozat.scheduler.vehiclerouting.domain.VehicleRoutingIteration;
 import com.szakdolgozat.scheduler.vehiclerouting.domain.VehicleRoutingSolution;
 import com.szakdolgozat.scheduler.vehiclerouting.domain.VehicleRoutingSolutionWithIterations;
-import com.szakdolgozat.scheduler.vehiclerouting.solver.VehicleRoutingConstraintProvider;
+import com.szakdolgozat.scheduler.config.SolverRunner;
 import org.optaplanner.core.api.score.ScoreManager;
 import org.optaplanner.core.api.score.buildin.hardsoft.HardSoftScore;
-import org.optaplanner.core.api.solver.Solver;
-import org.optaplanner.core.api.solver.SolverFactory;
 import org.optaplanner.core.api.solver.event.BestSolutionChangedEvent;
 import org.optaplanner.core.config.solver.SolverConfig;
 import org.slf4j.Logger;
@@ -20,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,13 +29,16 @@ public class VehicleRoutingService {
 
     private static final Logger log = LoggerFactory.getLogger(VehicleRoutingService.class);
 
-    private final SolverFactory<VehicleRoutingSolution> solverFactory;
+    private final SolverConfig solverConfig;
+    private final SolverRunner runner;
     private final ScoreManager<VehicleRoutingSolution, HardSoftScore> scoreManager;
 
     public VehicleRoutingService(
-            @Qualifier("vehicleRoutingSolverFactory") SolverFactory<VehicleRoutingSolution> solverFactory,
+            @Qualifier("vehicleRoutingSolverConfig") SolverConfig solverConfig,
+            SolverRunner runner,
             @Qualifier("vehicleRoutingScoreManager") ScoreManager<VehicleRoutingSolution, HardSoftScore> scoreManager) {
-        this.solverFactory = solverFactory;
+        this.solverConfig = solverConfig;
+        this.runner = runner;
         this.scoreManager = scoreManager;
     }
 
@@ -45,12 +47,8 @@ public class VehicleRoutingService {
     }
 
     public VehicleRoutingSolution solve(VehicleRoutingSolution problem, int timeLimit) {
-        log.info("Starting vehicle routing solve with {} customers, {} vehicles ({}s limit)",
-                problem.getCustomerList().size(), problem.getVehicleList().size(), timeLimit);
-        Solver<VehicleRoutingSolution> solver = buildSolver(timeLimit);
-        VehicleRoutingSolution solution = solver.solve(problem);
-        log.info("Vehicle routing solve complete. Score: {}", solution.getScore());
-        return solution;
+        prepareRoutes(problem);
+        return deepCopyVehicleRoutingSolution(runner.solve(SolverRunner.<VehicleRoutingSolution>build(solverConfig, timeLimit), problem));
     }
 
     public VehicleRoutingSolutionWithIterations solveWithIterations(VehicleRoutingSolution problem) {
@@ -58,96 +56,21 @@ public class VehicleRoutingService {
     }
 
     public VehicleRoutingSolutionWithIterations solveWithIterations(VehicleRoutingSolution problem, int timeLimit) {
-        log.info("Starting vehicle routing solve (with iterations) with {} customers, {} vehicles ({}s limit)",
-                problem.getCustomerList().size(), problem.getVehicleList().size(), timeLimit);
-        Solver<VehicleRoutingSolution> solver = buildSolver(timeLimit);
-        List<VehicleRoutingIteration> iterations = new ArrayList<>();
-
-        solver.addEventListener(event -> {
-            if (event instanceof BestSolutionChangedEvent) {
-                BestSolutionChangedEvent bestEvent = (BestSolutionChangedEvent) event;
-                VehicleRoutingSolution solution = (VehicleRoutingSolution) bestEvent.getNewBestSolution();
-
-                VehicleRoutingSolution solutionCopy = deepCopyVehicleRoutingSolution(solution);
-
-                boolean allAssigned = solution.getCustomerList().stream()
-                        .allMatch(c -> c.getVehicle() != null);
-                String phaseName = allAssigned ? "Local Search" : "Construction Heuristic";
-
-                Map<String, String> constraintScores = extractConstraintScores(solutionCopy);
-
-                VehicleRoutingIteration iteration = new VehicleRoutingIteration(
-                        iterations.size() + 1,
-                        bestEvent.getTimeMillisSpent(),
-                        solution.getScore(),
-                        solutionCopy,
-                        phaseName,
-                        constraintScores
-                );
-                iterations.add(iteration);
-                log.debug("New best solution at step {}, time {}ms, score: {}, phase: {}",
-                        iteration.getStepCount(), iteration.getTimeMillis(), iteration.getScore(), phaseName);
-            }
-        });
-
-        VehicleRoutingSolution finalSolution = solver.solve(problem);
-        log.info("Vehicle routing solve complete. Score: {}. Collected {} iterations",
-                finalSolution.getScore(), iterations.size());
-        return new VehicleRoutingSolutionWithIterations(finalSolution, iterations);
+        prepareRoutes(problem);
+        return runner.collect(SolverRunner.build(solverConfig, timeLimit), problem, this::snapshot,
+                (solution, iterations) -> new VehicleRoutingSolutionWithIterations(deepCopyVehicleRoutingSolution(solution), iterations));
     }
 
     public void solveWithStream(VehicleRoutingSolution problem, int timeLimit, SseEmitter emitter) {
-        log.info("Starting vehicle routing SSE solve with {} customers ({}s limit)",
-                problem.getCustomerList().size(), timeLimit);
-        new Thread(() -> {
-            try {
-                Solver<VehicleRoutingSolution> solver = buildSolver(timeLimit);
-                List<VehicleRoutingIteration> iterations = new ArrayList<>();
-
-                solver.addEventListener(event -> {
-                    if (event instanceof BestSolutionChangedEvent) {
-                        BestSolutionChangedEvent bestEvent = (BestSolutionChangedEvent) event;
-                        VehicleRoutingSolution solution = (VehicleRoutingSolution) bestEvent.getNewBestSolution();
-                        VehicleRoutingSolution solutionCopy = deepCopyVehicleRoutingSolution(solution);
-
-                        boolean allAssigned = solution.getCustomerList().stream()
-                                .allMatch(c -> c.getVehicle() != null);
-                        String phaseName = allAssigned ? "Local Search" : "Construction Heuristic";
-                        Map<String, String> constraintScores = extractConstraintScores(solutionCopy);
-
-                        VehicleRoutingIteration iteration = new VehicleRoutingIteration(
-                                iterations.size() + 1, bestEvent.getTimeMillisSpent(),
-                                solution.getScore(), solutionCopy, phaseName, constraintScores);
-                        iterations.add(iteration);
-
-                        try {
-                            emitter.send(SseEmitter.event().name("iteration").data(iteration));
-                        } catch (Exception e) {
-                            log.debug("SSE send failed: {}", e.getMessage());
-                        }
-                    }
-                });
-
-                VehicleRoutingSolution finalSolution = solver.solve(problem);
-                log.info("Vehicle routing SSE solve complete. Score: {}. {} iterations",
-                        finalSolution.getScore(), iterations.size());
-                emitter.send(SseEmitter.event().name("complete").data(
-                        new VehicleRoutingSolutionWithIterations(finalSolution, iterations)));
-                emitter.complete();
-            } catch (Exception e) {
-                log.error("SSE solve failed", e);
-                emitter.completeWithError(e);
-            }
-        }, "vehiclerouting-solver").start();
+        prepareRoutes(problem);
+        runner.stream(SolverRunner.build(solverConfig, timeLimit), problem, this::snapshot,
+                (solution, iterations) -> new VehicleRoutingSolutionWithIterations(deepCopyVehicleRoutingSolution(solution), iterations), emitter);
     }
 
-    private Solver<VehicleRoutingSolution> buildSolver(int timeLimit) {
-        SolverConfig config = new SolverConfig()
-                .withSolutionClass(VehicleRoutingSolution.class)
-                .withEntityClasses(Customer.class)
-                .withConstraintProviderClass(VehicleRoutingConstraintProvider.class)
-                .withTerminationSpentLimit(java.time.Duration.ofSeconds(timeLimit));
-        return SolverFactory.<VehicleRoutingSolution>create(config).buildSolver();
+    private VehicleRoutingIteration snapshot(int number, BestSolutionChangedEvent<VehicleRoutingSolution> event) {
+        VehicleRoutingSolution solution = deepCopyVehicleRoutingSolution(event.getNewBestSolution());
+        return new VehicleRoutingIteration(number, event.getTimeMillisSpent(), solution.getScore(), solution,
+                null, extractConstraintScores(solution));
     }
 
     private Map<String, String> extractConstraintScores(VehicleRoutingSolution solution) {
@@ -164,27 +87,50 @@ public class VehicleRoutingService {
         return result;
     }
 
-    VehicleRoutingSolution deepCopyVehicleRoutingSolution(VehicleRoutingSolution original) {
-        VehicleRoutingSolution copy = new VehicleRoutingSolution(
-                new ArrayList<>(),
-                new ArrayList<>(original.getVehicleList()),
-                new ArrayList<>(original.getLocationList())
-        );
-
-        for (Customer customer : original.getCustomerList()) {
-            Customer customerCopy = new Customer(
-                    customer.getId(),
-                    customer.getName(),
-                    customer.getLocation(),
-                    customer.getDemand(),
-                    customer.getServiceDuration(),
-                    customer.getReadyTime(),
-                    customer.getDueTime()
-            );
-            customerCopy.setVehicle(customer.getVehicle());
-            copy.getCustomerList().add(customerCopy);
+    private void prepareRoutes(VehicleRoutingSolution problem) {
+        Map<Long, Vehicle> vehicles = new HashMap<>();
+        for (Vehicle vehicle : problem.getVehicleList()) {
+            if (vehicles.putIfAbsent(vehicle.getId(), vehicle) != null) {
+                throw new IllegalArgumentException("Duplicate vehicle ID: " + vehicle.getId());
+            }
         }
+        if (problem.getVehicleList().stream().anyMatch(vehicle -> !vehicle.getStops().isEmpty())) return;
+        for (Customer customer : problem.getCustomerList()) {
+            if (customer.getVehicle() != null) {
+                Vehicle vehicle = vehicles.get(customer.getVehicle().getId());
+                if (vehicle == null) {
+                    throw new IllegalArgumentException("Unknown vehicle for customer " + customer.getId());
+                }
+                vehicle.getStops().add(customer);
+            }
+        }
+    }
 
+    VehicleRoutingSolution deepCopyVehicleRoutingSolution(VehicleRoutingSolution original) {
+        Map<Customer, Customer> customers = new HashMap<>();
+        List<Customer> customerList = new ArrayList<>();
+        for (Customer customer : original.getCustomerList()) {
+            Customer copy = new Customer(customer.getId(), customer.getName(), customer.getLocation(),
+                    customer.getDemand(), customer.getServiceDuration(), customer.getReadyTime(), customer.getDueTime());
+            customers.put(customer, copy);
+            customerList.add(copy);
+        }
+        List<Vehicle> vehicles = new ArrayList<>();
+        for (Vehicle vehicle : original.getVehicleList()) {
+            Vehicle copy = new Vehicle(vehicle.getId(), vehicle.getName(), vehicle.getCapacity(), vehicle.getDepot());
+            vehicles.add(copy);
+            int stopNumber = 0;
+            for (Vehicle.ScheduledStop stop : vehicle.getSchedule()) {
+                Customer customer = customers.get(stop.customer());
+                customer.setVehicle(copy);
+                customer.setStopNumber(++stopNumber);
+                customer.setArrivalTime(stop.arrivalTime());
+                customer.setServiceStartTime(stop.serviceStartTime());
+                copy.getStops().add(customer);
+            }
+        }
+        VehicleRoutingSolution copy = new VehicleRoutingSolution(customerList, vehicles, original.getLocationList());
+        copy.setScore(original.getScore());
         return copy;
     }
 

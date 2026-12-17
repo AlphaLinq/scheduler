@@ -1,5 +1,6 @@
 package com.szakdolgozat.scheduler.timetable.domain;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -30,10 +31,12 @@ public class Lesson {
 
         @Setter
         @PlanningVariable
+        @Valid
         private TimeSlot timeSlot;
 
         @Setter
         @PlanningVariable
+        @Valid
         private Room room;
 
     public Lesson() {

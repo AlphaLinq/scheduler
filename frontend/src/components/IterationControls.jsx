@@ -1,54 +1,23 @@
-function IterationControls({ iterations, currentIndex, onGoToIteration, onPrev, onNext, onShowFinal, solving }) {
-  if (!iterations || iterations.length === 0) return null
-
-  const current = currentIndex !== null ? iterations[currentIndex] : null
-
+export default function IterationControls({ run }) {
+  const { iterations, currentIndex: i, goToIteration, reviewing, follow, status, solving } = run
+  const current = iterations[i]
   return (
-    <div className={`iteration-controls ${solving ? 'solving-active' : ''}`}>
-      <div className="iteration-info">
-        <p>
-          Iteration: {currentIndex !== null ? currentIndex + 1 : 0} / {iterations.length}
-          {solving && <span className="live-badge">LIVE</span>}
-        </p>
-        {current && (
-          <div className="iteration-details">
-            <p>Phase: {current.phaseName}</p>
-            <p>Steps: {current.stepCount}</p>
-            <p>Time: {current.timeMillis}ms</p>
-          </div>
-        )}
+    <div className="history">
+      <div>
+        <strong>{reviewing ? 'Reviewing' : 'Best solution'} {i + 1} / {iterations.length}</strong>
+        <small>Found at {current.timeMillis.toLocaleString('en-US')} ms</small>
       </div>
-      <div className="iteration-buttons">
-        <button
-          onClick={onPrev}
-          disabled={currentIndex === null || currentIndex === 0}
-          className="nav-btn"
-        >
-          &larr; Previous
-        </button>
-        <input
-          type="range"
-          min="0"
-          max={iterations.length - 1}
-          value={currentIndex !== null ? currentIndex : 0}
-          onChange={(e) => onGoToIteration(parseInt(e.target.value))}
-          className="iteration-slider"
-        />
-        <button
-          onClick={onNext}
-          disabled={currentIndex === null || currentIndex === iterations.length - 1}
-          className="nav-btn"
-        >
-          Next &rarr;
-        </button>
-        {onShowFinal && !solving && (
-          <button onClick={onShowFinal} className="nav-btn final-btn">
-            Final Solution
-          </button>
-        )}
+      <div className="steps">
+        <button onClick={() => goToIteration(i - 1)} disabled={i === 0}>Previous</button>
+        <input type="range" aria-label="Best solution in this run"
+          aria-valuetext={`Solution ${i + 1} of ${iterations.length}`}
+          min="0" max={iterations.length - 1} value={i}
+          onChange={e => goToIteration(Number(e.target.value))} />
+        <button onClick={() => goToIteration(i + 1)} disabled={i === iterations.length - 1}>Next</button>
       </div>
+      {reviewing && <button className="primary" onClick={follow}>
+        {solving ? 'Return to live' : status === 'Completed' ? 'Final Solution' : 'Latest solution'}
+      </button>}
     </div>
   )
 }
-
-export default IterationControls

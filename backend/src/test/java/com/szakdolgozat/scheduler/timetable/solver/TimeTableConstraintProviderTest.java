@@ -121,4 +121,27 @@ class TimeTableConstraintProviderTest {
                 .given(lesson1, lesson2)
                 .scores(HardSoftScore.of(0, 1));
     }
+    @Test
+    void distinctOverlappingSlotsConflictInRoomTeacherAndGroup() {
+        Lesson first = new Lesson(1L, "Math", "Teacher", "Group");
+        Lesson second = new Lesson(2L, "Physics", "Teacher", "Group");
+        first.setTimeSlot(MONDAY_0830);
+        second.setTimeSlot(new TimeSlot(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)));
+        first.setRoom(ROOM_A);
+        second.setRoom(ROOM_A);
+
+        constraintVerifier.verifyThat().given(first, second).scores(HardSoftScore.of(-3, 0));
+    }
+
+    @Test
+    void adjacentSlotsDoNotConflictAndEarnBothEfficiencyRewards() {
+        Lesson first = new Lesson(1L, "Math", "Teacher", "Group");
+        Lesson second = new Lesson(2L, "Physics", "Teacher", "Group");
+        first.setTimeSlot(MONDAY_0830);
+        second.setTimeSlot(MONDAY_0930);
+        first.setRoom(ROOM_A);
+        second.setRoom(ROOM_A);
+
+        constraintVerifier.verifyThat().given(first, second).scores(HardSoftScore.of(0, 2));
+    }
 }

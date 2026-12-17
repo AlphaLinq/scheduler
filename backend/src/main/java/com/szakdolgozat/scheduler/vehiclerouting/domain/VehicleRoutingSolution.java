@@ -3,7 +3,10 @@ package com.szakdolgozat.scheduler.vehiclerouting.domain;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
+import lombok.Setter;
 import org.optaplanner.core.api.domain.solution.PlanningEntityCollectionProperty;
 import org.optaplanner.core.api.domain.solution.PlanningScore;
 import org.optaplanner.core.api.domain.solution.PlanningSolution;
@@ -18,22 +21,26 @@ import java.util.List;
 public class VehicleRoutingSolution {
 
     @JsonProperty("customerList")
+    @ValueRangeProvider(id = "customerRange")
+    @ProblemFactCollectionProperty
+    @NotEmpty
+    @Valid
+    @Size(max = 200)
+    private List<@NotNull Customer> customerList;
+
     @PlanningEntityCollectionProperty
     @NotEmpty
     @Valid
-    private List<Customer> customerList;
-
-    @ValueRangeProvider(id = "vehicleRange")
-    @ProblemFactCollectionProperty
-    @NotEmpty
-    @Valid
-    private List<Vehicle> vehicleList;
+    @Size(max = 50)
+    private List<@NotNull Vehicle> vehicleList;
 
     @ProblemFactCollectionProperty
     @NotEmpty
     @Valid
-    private List<Location> locationList;
+    @Size(max = 251)
+    private List<@NotNull Location> locationList;
 
+    @Setter
     @PlanningScore
     private HardSoftScore score;
 

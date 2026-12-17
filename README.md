@@ -6,7 +6,7 @@ Ez a projekt az **OptaPlanner 9.43.0.Final** használatát demonstrálja három 
 
 1. ** Timetable** - Iskolai órarend generálás
 2. **️ Cloud Balancing** - Folyamatok számítógépekhez rendelése
-3. ** Vehicle Routing** - Járműútvonal optimalizáció (in progress)
+3. ** Vehicle Routing** - Kapacitásos járműútvonal-tervezés időablakokkal
 
 ##  Technológiák
 
@@ -29,7 +29,7 @@ Ez a projekt az **OptaPlanner 9.43.0.Final** használatát demonstrálja három 
 - Ubuntu 22.04 vagy kompatibilis Linux
 
 **Frontend:**
-- Node.js 18+
+- Node.js 22.12+
 - npm 9+
 
 **Java Telepítés** (ha hiányzik):
@@ -42,18 +42,32 @@ sudo apt install -y openjdk-17-jdk
 ### Backend futtatása
 ```bash
 cd backend
-mvn clean install
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 Backend elérhetősége: `http://localhost:8080`
 
 ### Frontend futtatása
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 Frontend elérhetősága: `http://localhost:5173`
+
+### Csomagolt alkalmazás
+
+A repo gyökeréből futtasd:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run build
+./backend/mvnw clean verify
+java -jar backend/target/scheduler-0.0.1-SNAPSHOT.jar
+```
+
+A csomagolt frontend és az API a `http://localhost:8080` címen érhető el. Fejlesztéskor a Vite továbbítja az `/api` kéréseket. A célcímet a `SCHEDULER_BACKEND_URL` környezeti változóval állíthatod át.
+
+A járműves demo légvonalban közelíti a távolságot, és 60 km/h átlagsebességgel számol. A válaszban a `stopNumber` a megálló sorrendjét, az `arrivalTime` az érkezést, a `serviceStartTime` pedig a kiszolgálás kezdetét adja meg az indulástól számított percben. A `timeLimit` 1–60 másodperc. Alapértelmezésben legfeljebb négy solver futhat egyszerre, amit a `scheduler.concurrent-solves` Spring-beállítás szabályoz.
 
 ##  API Endpoints
 
@@ -138,7 +152,15 @@ public SolverFactory<CloudBalance> cloudBalanceSolverFactory() {
 
 ##  Megjegyzések a Frontendhez
 
-A UI leírások (descriptions) jelenleg hard-coded módon vannak a React komponensekben. Ez a későbbiekben dinamikusan kerül majd az oldalra:
+**Blueprint előnézet.** Az alternatív felületet a [`?view=blueprint`](http://localhost:5173/?view=blueprint) paraméterrel próbálhatod ki. Az alapértelmezett nézethez a modellválasztó **Classic view** linkjével térhetsz vissza. A futás befejezése vagy leállítása után a **Change model** gomb nyitja meg a modellválasztót.
+
+A modellválasztó ábrái szemléltető példák. A **Run solver** a szerver által generált mintaadatokkal indítja a számítást (1–60 másodperc). A köztes megoldások ugyanazon az API-n érkeznek, mint a klasszikus nézetben. Az útvonaltervező a távolságokat légvonalban becsüli.
+
+A **Generate** az 1–60 másodperces időkerettel indítja a demót. A **Stop** lezárja a kapcsolatot és megtartja a beérkezett eredményeket. A szerver a bontás észlelésekor leállítja a számítást. Az **Elapsed** a kliens által mért teljes idő, a **Found at** a kijelölt megoldás megtalálásának ideje.
+
+A csúszka vagy az **Analytics** grafikonja korábbi eredményre vált. Futás közben a **Return to live**, a befejezés után a **Final Solution** hozza vissza a legutolsó megoldást. Az **Export JSON** az éppen kiválasztott teljes megoldást menti a nézetszűrőktől függetlenül.
+
+Egyedi API-kérésben a folyamat géphivatkozása a `computerList` egyik azonosítójára mutasson. A kapacitás és a költség mindig a géplistából származik. Előre kitöltött óránál a teremnévnek és az idősávnak (nap, kezdés, befejezés) szerepelnie kell a feladat megfelelő listájában. Az ismeretlen hivatkozás HTTP 400 választ kap.
 
 ##  További Információk
 

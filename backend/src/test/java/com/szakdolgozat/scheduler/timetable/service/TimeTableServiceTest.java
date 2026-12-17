@@ -31,7 +31,7 @@ class TimeTableServiceTest {
     @Test
     void testSolveReturnsFeasibleScore() {
         TimeTable problem = timeTableService.generateDemoData();
-        TimeTable solution = timeTableService.solve(problem);
+        TimeTable solution = timeTableService.solve(problem, 1);
         assertNotNull(solution);
         assertNotNull(solution.getScore());
         assertTrue(solution.getScore().isFeasible(), "Solution should be feasible (hardScore >= 0)");
@@ -40,7 +40,7 @@ class TimeTableServiceTest {
     @Test
     void testSolveWithIterationsCollectsIterations() {
         TimeTable problem = timeTableService.generateDemoData();
-        TimeTableSolutionWithIterations result = timeTableService.solveWithIterations(problem);
+        TimeTableSolutionWithIterations result = timeTableService.solveWithIterations(problem, 1);
         assertNotNull(result.getFinalSolution());
         assertFalse(result.getIterations().isEmpty(), "Should have collected at least one iteration");
         result.getIterations().forEach(iter -> {
@@ -54,7 +54,7 @@ class TimeTableServiceTest {
     @Test
     void testDeepCopyIntegrity() {
         TimeTable problem = timeTableService.generateDemoData();
-        TimeTableSolutionWithIterations result = timeTableService.solveWithIterations(problem);
+        TimeTableSolutionWithIterations result = timeTableService.solveWithIterations(problem, 1);
         if (result.getIterations().size() >= 2) {
             var iter0 = result.getIterations().get(0).getSolution();
             var iter1 = result.getIterations().get(1).getSolution();

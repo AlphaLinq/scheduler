@@ -7,6 +7,9 @@ import org.optaplanner.core.api.score.stream.ConstraintFactory;
 import org.optaplanner.core.api.score.stream.ConstraintProvider;
 import org.optaplanner.core.api.score.stream.Joiners;
 
+import java.time.Duration;
+import java.util.Objects;
+
 public class TimeTableConstraintProvider implements ConstraintProvider {
 
     @Override
@@ -24,39 +27,36 @@ public class TimeTableConstraintProvider implements ConstraintProvider {
     }
 
     private Constraint roomConflict(ConstraintFactory constraintFactory) {
-
-        //Órát választunk
-        return constraintFactory
-                .forEach(Lesson.class)
-                .join(Lesson.class,                                                                     //Párosítjuk egy másik órával
-                        Joiners.equal(Lesson::getTimeSlot),                                             //Ugyanabban a time slotban
-                        Joiners.equal(Lesson::getRoom),                                                 //Ugyanabban a szobában
-                        Joiners.lessThan(Lesson::getId))                                                //És nézzük hogy ne legyen ugyan az
+        return constraintFactory.forEachUniquePair(Lesson.class,
+                        Joiners.equal(lesson -> lesson.getRoom().getRoomName()),
+                        Joiners.equal(lesson -> lesson.getTimeSlot().getDayOfWeek()))
+                .filter(this::overlap)
                 .penalize(HardSoftScore.ONE_HARD)
                 .asConstraint("Room conflict");
     }
 
     private Constraint teacherConflict(ConstraintFactory constraintFactory) {
-
-        return constraintFactory
-                .forEach(Lesson.class)
-                .join(Lesson.class,
-                        Joiners.equal(Lesson::getTimeSlot),
+        return constraintFactory.forEachUniquePair(Lesson.class,
                         Joiners.equal(Lesson::getTeacher),
-                        Joiners.lessThan(Lesson::getId))
+                        Joiners.equal(lesson -> lesson.getTimeSlot().getDayOfWeek()))
+                .filter(this::overlap)
                 .penalize(HardSoftScore.ONE_HARD)
                 .asConstraint("Teacher conflict");
     }
 
     private Constraint studentGroupConflict(ConstraintFactory constraintFactory) {
-        return constraintFactory
-                .forEach(Lesson.class)
-                .join(Lesson.class,
-                        Joiners.equal(Lesson::getTimeSlot),
+        return constraintFactory.forEachUniquePair(Lesson.class,
                         Joiners.equal(Lesson::getStudentGroup),
-                        Joiners.lessThan(Lesson::getId))
+                        Joiners.equal(lesson -> lesson.getTimeSlot().getDayOfWeek()))
+                .filter(this::overlap)
                 .penalize(HardSoftScore.ONE_HARD)
                 .asConstraint("Student group conflict");
+    }
+
+    private boolean overlap(Lesson first, Lesson second) {
+        var a = first.getTimeSlot();
+        var b = second.getTimeSlot();
+        return a.getStartTime().isBefore(b.getEndTime()) && b.getStartTime().isBefore(a.getEndTime());
     }
 
     // Soft constraint: A teacher prefers to teach in a single room as much as possible.
@@ -66,7 +66,7 @@ public class TimeTableConstraintProvider implements ConstraintProvider {
                 .join(Lesson.class,
                         Joiners.equal(Lesson::getTeacher),
                         Joiners.lessThan(Lesson::getId))
-                .filter((lesson1, lesson2) -> lesson1.getRoom() != lesson2.getRoom())
+                .filter((first, second) -> !Objects.equals(first.getRoom().getRoomName(), second.getRoom().getRoomName()))
                 .penalize(HardSoftScore.ONE_SOFT)
                 .asConstraint("Teacher room stability");
     }
@@ -78,12 +78,7 @@ public class TimeTableConstraintProvider implements ConstraintProvider {
                 .join(Lesson.class,
                         Joiners.equal(Lesson::getTeacher),
                         Joiners.equal((lesson) -> lesson.getTimeSlot().getDayOfWeek()))
-                .filter((lesson1, lesson2) -> {
-                    long minutesBetween = java.time.Duration.between(
-                            lesson1.getTimeSlot().getEndTime(),
-                            lesson2.getTimeSlot().getStartTime()).toMinutes();
-                    return minutesBetween > 0 && minutesBetween <= 30; // 30 minutes threshold for consecutive
-                })
+                .filter(this::shortBreak)
                 .reward(HardSoftScore.ONE_SOFT)
                 .asConstraint("Teacher time efficiency");
     }
@@ -95,13 +90,12 @@ public class TimeTableConstraintProvider implements ConstraintProvider {
                 .join(Lesson.class,
                         Joiners.equal(Lesson::getStudentGroup),
                         Joiners.equal((lesson) -> lesson.getTimeSlot().getDayOfWeek()))
-                .filter((lesson1, lesson2) -> {
-                    long minutesBetween = java.time.Duration.between(
-                            lesson1.getTimeSlot().getEndTime(),
-                            lesson2.getTimeSlot().getStartTime()).toMinutes();
-                    return minutesBetween > 0 && minutesBetween <= 30; // 30 minutes threshold for consecutive
-                })
+                .filter(this::shortBreak)
                 .reward(HardSoftScore.ONE_SOFT)
                 .asConstraint("Student group time efficiency");
+    }
+    private boolean shortBreak(Lesson first, Lesson second) {
+        Duration gap = Duration.between(first.getTimeSlot().getEndTime(), second.getTimeSlot().getStartTime());
+        return first != second && !gap.isNegative() && gap.compareTo(Duration.ofMinutes(30)) <= 0;
     }
 }

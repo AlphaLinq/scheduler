@@ -1,23 +1,36 @@
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
-  color: #213547;
-  background-color: #ffffff;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font: 16px/1.5 "Avenir Next", system-ui, sans-serif;
+  color: #173548;
+  background: #f4f8fa;
+  --green: #00685e;
+  --line: #d7e2e7;
+  --muted: #51677a;
+  --red: #ad263b;
+  --indigo: #5354b1;
+  font-variant-numeric: tabular-nums;
 }
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
+* { box-sizing: border-box }
+body, h1, h2, h3, figure, dl, dd, p { margin: 0 }
+h1, h2, h3 { line-height: 1.16; letter-spacing: -.035em }
+h1 { font-size: clamp(1.7rem, 3vw, 2.15rem) }
+h2 { font-size: 1.3rem; margin-bottom: .6rem }
+p { max-width: 72ch; color: var(--muted); margin-top: .55rem }
+small { display: block; color: var(--muted); font-size: .83rem }
+a { color: inherit; text-decoration: none }
+button, select, input {
+  font: inherit; font-size: .9rem; color: inherit; border: 1px solid #b6c8cf;
+  background: white; border-radius: .5rem; min-height: 40px; padding: 6px 12px;
 }
-
-#root {
-  width: 100%;
-}
+button, select, input[type=range], input[type=checkbox] { cursor: pointer; accent-color: var(--green) }
+input[type=checkbox] { min-height: auto; width: 18px; height: 18px; margin: 0 }
+input[type=number] { width: 72px }
+label { display: inline-flex; gap: .45rem; align-items: center; font-size: .9rem }
+button { font-weight: 600 }
+button:hover:enabled { border-color: var(--green); background: #e8f4f2 }
+button:disabled { opacity: .48; cursor: default }
+button.primary { background: var(--green); color: white; border-color: var(--green); padding-inline: 1.2rem }
+button.primary:hover:enabled { background: #004e46 }
+:focus-visible { outline: 3px solid #8661d9; outline-offset: 3px }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; text-align: left }
+th, td { padding: .68rem .8rem; border-bottom: 1px solid var(--line) }
+thead th { background: #edf3f6; color: #445d6b }

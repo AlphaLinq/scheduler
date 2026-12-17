@@ -1,39 +1,17 @@
-function VehicleCapacityGauge({ vehicles, customers }) {
-  if (!vehicles || !customers) return null
-
-  return (
-    <div className="cloudbalance-section">
-      <h3>Vehicle Capacity Utilization</h3>
-      <div style={{ display: 'grid', gap: '12px' }}>
-        {vehicles.map(vehicle => {
-          const assigned = customers.filter(c => c.vehicle?.id === vehicle.id)
-          const totalDemand = assigned.reduce((sum, c) => sum + c.demand, 0)
-          const pct = vehicle.capacity > 0 ? (totalDemand / vehicle.capacity) * 100 : 0
-          const overflow = totalDemand > vehicle.capacity
-
-          return (
-            <div key={vehicle.id} className="capacity-gauge">
-              <span style={{ minWidth: '100px', fontWeight: 500, color: '#333' }}>
-                {vehicle.name}
-              </span>
-              <div className="capacity-gauge-bar">
-                <div
-                  className="capacity-gauge-fill"
-                  style={{
-                    width: `${Math.min(pct, 100)}%`,
-                    backgroundColor: overflow ? '#dc3545' : pct > 80 ? '#ffc107' : '#28a745'
-                  }}
-                />
-              </div>
-              <span className="capacity-gauge-text" style={{ color: overflow ? '#dc3545' : '#333' }}>
-                {totalDemand} / {vehicle.capacity}
-              </span>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
+export default function VehicleCapacityGauge({ routes, selected, select }) {
+  return <div className="fleet">
+    <h2>Vehicle loads</h2>
+    {routes.map(({ vehicle, stops, color }) => {
+      const used = stops.reduce((sum,c) => sum + c.demand, 0)
+      const ratio = used / vehicle.capacity
+      return <button key={vehicle.id} aria-pressed={selected === vehicle.id}
+        onClick={() => select(selected === vehicle.id ? null : vehicle.id)}>
+        <strong><i style={{ background: color }} />{vehicle.name}</strong>
+        <span className={ratio > 1 ? 'bad' : ''}>{used} / {vehicle.capacity}</span>
+        <div className="track"><div className={ratio > 1 ? 'overflow' : ratio > .8 ? 'high' : ''}
+          style={{ width: Math.min(100, ratio * 100) + '%' }}/></div>
+        <small>{stops.length} stops · {(vehicle.routeDistanceTenths / 10).toFixed(1)} km</small>
+      </button>
+    })}
+  </div>
 }
-
-export default VehicleCapacityGauge
