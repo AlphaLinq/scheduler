@@ -4,9 +4,9 @@
 
 Ez a projekt az **OptaPlanner 9.43.0.Final** használatát demonstrálja három különböző optimalizációs probléma megoldására:
 
-1. ** Timetable** - Iskolai órarend generálás
-2. **️ Cloud Balancing** - Folyamatok számítógépekhez rendelése
-3. ** Vehicle Routing** - Kapacitásos járműútvonal-tervezés időablakokkal
+1. **Timetable** - Iskolai órarend generálás
+2. **Cloud Balancing** - Folyamatok számítógépekhez rendelése
+3. **Vehicle Routing** - Kapacitásos járműútvonal-tervezés időablakokkal
 
 ##  Technológiák
 
