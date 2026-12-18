@@ -72,7 +72,8 @@ main { padding-block: 1.7rem 4rem }
 .computers th:nth-last-child(-n+2) { width: 13% }
 .routes { display: grid; grid-template-columns: 1.7fr 1fr; gap: 1.5rem }
 .routes svg { background: radial-gradient(#cfdfe4 1px, transparent 1px) 0 0 / 18px 18px, #f5f9fa; width: 100%; border-radius: .65rem }
-.routes g { cursor: pointer }
+.routes figure { min-width: 0 }
+.routes g, .routes polyline { cursor: pointer }
 figcaption { font-size: .84rem; color: var(--muted) }
 .fleet button { display: grid; grid-template-columns: 1fr auto; width: 100%; gap: .28rem; text-align: left; padding: .85rem; margin-top: .55rem }
 .fleet .track, .fleet small { grid-column: 1/-1 }
